@@ -1,0 +1,8 @@
+{
+  "name": "핫둘치즈",
+  "short_name": "핫둘치즈",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f2a22",
+  "theme_color": "#0f2a22"
+}
