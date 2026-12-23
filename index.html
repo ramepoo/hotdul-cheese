@@ -5,27 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="핫둘치즈">
-<meta name="theme-color" content="#0f2a22">
-<title>핫둘치즈 🎄</title>
+<meta name="theme-color" content="#f3eee3">
+<title>핫둘치즈</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Jua&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Jua&family=Noto+Sans+KR:wght@500;900&display=swap">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<canvas id="snow"></canvas>
+<canvas id="fx"></canvas>
 
 <section id="s-start" class="screen on">
-  <h1 class="logo">핫둘치즈</h1>
-  <p class="sub">🎄 크리스마스 포토부스 🎄</p>
+  <h1 class="logo" id="logo"></h1>
+  <p class="sub" id="sub"></p>
+  <h3 class="center">테마를 골라주세요</h3>
+  <div class="chips center" id="themes"></div>
   <button class="btn big" id="btnStart">촬영 시작</button>
 </section>
 
 <section id="s-setup" class="screen">
   <h2>어떤 모양으로 찍을까요?</h2>
-  <div class="layouts">
-    <button class="layout on" data-layout="strip"><span class="ico strip"><i></i><i></i><i></i><i></i></span>세로 4컷</button>
-    <button class="layout" data-layout="grid"><span class="ico grid"><i></i><i></i><i></i><i></i></span>2x2</button>
-  </div>
+  <div class="layouts" id="layouts"></div>
   <div class="preview"><video id="videoSetup" autoplay playsinline muted></video></div>
   <div class="row">
     <label>카메라 <select id="selCamera"></select></label>
@@ -35,7 +34,7 @@
   <p class="msg" id="camMsg"></p>
   <div class="row">
     <button class="btn ghost" data-go="start">이전</button>
-    <button class="btn" id="btnShoot" disabled>8장 찍기</button>
+    <button class="btn" id="btnShoot" disabled></button>
   </div>
 </section>
 
@@ -50,7 +49,7 @@
 </section>
 
 <section id="s-pick" class="screen">
-  <h2>마음에 드는 4장을 순서대로 골라주세요 <b id="pickCount">0/4</b></h2>
+  <h2>마음에 드는 <span id="pickNum">4</span>장을 순서대로 골라주세요 <b id="pickCount">0/4</b></h2>
   <div id="thumbs"></div>
   <div class="row">
     <button class="btn ghost" id="btnRetake">다시 찍기</button>
@@ -63,11 +62,11 @@
     <div class="stage"><canvas id="result"></canvas></div>
     <div class="tools">
       <h3>프레임</h3><div class="chips" id="frames"></div>
-      <label class="inline">내 색 <input type="color" id="pickColor" value="#1f4d3a"></label>
+      <label class="inline">내 색 <input type="color" id="pickColor" value="#7c6cf0"></label>
       <h3>필터</h3><div class="chips" id="filters"></div>
       <h3>스티커 (누른 뒤 끌어서 옮기기)</h3><div class="chips" id="stickers"></div>
       <h3>글씨</h3>
-      <div class="row left"><input id="txt" maxlength="20" placeholder="메리 크리스마스!"><input type="color" id="txtColor" value="#ffffff"><button class="chip" id="btnText">넣기</button></div>
+      <div class="row left"><input id="txt" maxlength="20" ><input type="color" id="txtColor" value="#ffffff"><button class="chip" id="btnText">넣기</button></div>
       <label class="inline"><input type="checkbox" id="chkDate" checked> 날짜 넣기</label>
       <div class="selbox" id="selbox" hidden>
         <label>크기 <input type="range" id="rngSize" min="50" max="500"></label>
@@ -83,8 +82,8 @@
 </section>
 
 <section id="s-done" class="screen">
-  <h2>메리 크리스마스! 🎅</h2>
-  <img id="final" alt="완성된 네컷 사진">
+  <h2 id="doneTitle"></h2>
+  <img id="final" alt="완성된 사진">
   <div class="row">
     <button class="btn" id="btnSave">저장 · 공유</button>
     <button class="btn" id="btnQR">QR로 받기</button>
@@ -102,7 +101,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=2"></script>
+<script src="themes.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
