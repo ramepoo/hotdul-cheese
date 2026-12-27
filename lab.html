@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>핫둘치즈 보정 확인</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;background:#f3eee3;color:#141414}
+#out{display:flex;flex-wrap:wrap;gap:12px}
+figure{margin:0;flex:1 1 280px;max-width:420px}
+canvas{width:100%;height:auto;display:block}
+label{display:inline-block;margin:0 16px 8px 0}
+</style>
+</head>
+<body>
+<h2>보정 전/후 확인 · 속도 확인</h2>
+<p>사진은 이 기기 안에서만 처리되고 어디에도 올라가지 않아요.</p>
+<label>사진 고르기 <input type="file" id="file" accept="image/*"></label>
+<label><input type="checkbox" id="color" checked> 색·피부 보정도 같이</label>
+<p id="info"></p>
+<div id="out"></div>
+<script src="retouch.js?v=3"></script>
+<script src="faceshape.js?v=3"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const wait = () => new Promise((r) => setTimeout(r, 30));
+  let photo = null, run = 0;
+  async function show() {
+    if (!photo) return;
+    const mine = ++run, F = window.HOTDUL_FACE, R = window.HOTDUL_RETOUCH;
+    $('out').replaceChildren();
+    try {
+      // 앱에서 찍은 사진과 같은 크기(긴 쪽 1200px)
+      const k = Math.min(1, 1200 / Math.max(photo.width, photo.height));
+      const base = document.createElement('canvas');
+      base.width = Math.round(photo.width * k); base.height = Math.round(photo.height * k);
+      const x = base.getContext('2d');
+      x.drawImage(photo, 0, 0, base.width, base.height);
+      const pixels = x.getImageData(0, 0, base.width, base.height);
+      $('info').textContent = '얼굴 찾는 도구를 불러오는 중…';
+      let t = performance.now();
+      await F.load();
+      const loadMs = Math.round(performance.now() - t);
+      t = performance.now();
+      const faces = await F.detect(base);
+      const findMs = Math.round(performance.now() - t);
+      const notes = [`도구 불러오기 ${loadMs}ms`, `얼굴 ${faces.length}개 찾기 ${findMs}ms`];
+      const tone = R.analyze([pixels]);
+      for (const level of ['original', 'off', 'light', 'more']) {
+        await wait();
+        if (mine !== run) return;
+        let image = pixels;
+        t = performance.now();
+        if (level !== 'original') {
+          image = F.warp(pixels, faces, level);
+          if ($('color').checked) R.apply(image, tone, R.strength);
+        }
+        const title = level === 'original' ? '원본' : `얼굴형 ${F.LEVELS[level].name}`;
+        if (level !== 'original') notes.push(`${F.LEVELS[level].name} ${Math.round(performance.now() - t)}ms`);
+        const figure = document.createElement('figure'), c = document.createElement('canvas');
+        c.width = image.width; c.height = image.height;
+        c.getContext('2d').putImageData(image, 0, 0);
+        figure.append(c, title);
+        $('out').append(figure);
+      }
+      $('info').textContent = notes.join(' · ');
+    } catch (e) {
+      $('info').textContent = `실패: ${e.message}`;
+    }
+  }
+  $('file').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    photo = await createImageBitmap(file);
+    show();
+  };
+  $('color').onchange = show;
+})();
+</script>
+</body>
+</html>

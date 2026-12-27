@@ -9,7 +9,7 @@
   const state = {
     theme: 'hotdul', layout: 'strip', shots: [], picks: [], frame: 'black', custom: '#7c6cf0',
     filter: 'none', items: [], sel: null, date: true, blob: null, url: null,
-    qrLink: null, session: 0,
+    qrLink: null, session: 0, retouch: true, tone: null, face: 'light',
   };
 
   /* ---------- 화면 전환 ---------- */
@@ -95,7 +95,7 @@
   }
   async function shootAll() {
     const mine = ++state.session;
-    state.shots = []; state.picks = [];
+    state.shots = []; state.picks = []; state.tone = null;
     go('shoot');
     $('videoShoot').play().catch(() => {});
     for (let i = 0; i < layout().shots; i++) {
@@ -121,14 +121,100 @@
     showPick();
   }
 
+  /* ---------- 자동 보정 (원본은 그대로 두고, 보여줄 때만 보정본을 만든다) ---------- */
+  // 얼굴 위치와 완성된 보정본을 원본 사진별로 기억한다
+  const retouched = new WeakMap(), faces = new WeakMap();
+  const pixels = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  const needsWork = () => state.retouch || state.face !== 'off';
+  const versionKey = (shot) => `${state.retouch ? 1 : 0}-${faces.has(shot) ? state.face : 'off'}`;
+  const ready = (shot) => (state.face === 'off' || faces.has(shot))
+    && (!needsWork() || versionKey(shot) === '0-off' || retouched.get(shot)?.[versionKey(shot)]);
+  function tone() {
+    return state.tone ||= window.HOTDUL_RETOUCH.analyze(state.shots.map((shot) => {
+      const c = make(shot.width / 8, shot.height / 8);
+      c.getContext('2d').drawImage(shot, 0, 0, c.width, c.height);
+      return pixels(c);
+    }));
+  }
+  // 순서: 원본 → 얼굴형 → 색·피부
+  function source(shot) {
+    const key = versionKey(shot);
+    if (key === '0-off') return shot;
+    let made = retouched.get(shot);
+    if (!made) retouched.set(shot, (made = {}));
+    if (made[key]) return made[key];
+    const c = make(shot.width, shot.height), x = c.getContext('2d');
+    x.drawImage(shot, 0, 0);
+    let image = pixels(c);
+    if (!key.endsWith('off')) image = window.HOTDUL_FACE.warp(image, faces.get(shot), state.face);
+    const R = window.HOTDUL_RETOUCH;
+    if (state.retouch) R.apply(image, tone(), R.strength);
+    x.putImageData(image, 0, 0);
+    return (made[key] = c);
+  }
+  // 얼굴 위치를 찾는다. 도구를 못 불러오면 얼굴형 없이 계속하고 알려준다.
+  async function findFaces(shot, note) {
+    if (state.face === 'off' || faces.has(shot)) return true;
+    try {
+      faces.set(shot, await window.HOTDUL_FACE.detect(shot));
+      return true;
+    } catch (e) {
+      console.warn(e);
+      note.textContent = '얼굴형 보정을 불러오지 못했어요. 인터넷을 확인한 뒤 다시 골라주세요.';
+      return false;
+    }
+  }
+  // 고른 사진을 한 장씩 미리 보정한다. 사이사이 화면이 멈추지 않게 쉰다.
+  async function prepare(shots, note) {
+    let failed = false;
+    for (const [i, shot] of shots.entries()) {
+      if (!needsWork()) break;
+      if (ready(shot)) continue;
+      note.textContent = `보정 중… ${i + 1}/${shots.length}`;
+      await wait(30);
+      if (!failed) failed = !(await findFaces(shot, note));
+      source(shot);
+    }
+    if (!failed) note.textContent = '';
+  }
+  async function applyOptions() {
+    if ($('s-pick').classList.contains('on')) await paintThumbs();
+    if ($('s-edit').classList.contains('on')) {
+      $('s-edit').style.pointerEvents = 'none';
+      await prepare(state.picks.map((i) => state.shots[i]), $('editMsg'));
+      $('s-edit').style.pointerEvents = '';
+      redraw();
+    }
+  }
+  function setRetouch(on) {
+    state.retouch = on;
+    document.querySelectorAll('.chkRetouch').forEach((c) => (c.checked = on));
+    return applyOptions();
+  }
+  function setFace(level) {
+    state.face = level;
+    document.querySelectorAll('[data-face]').forEach((b) => b.classList.toggle('on', b.dataset.face === level));
+    if (level !== 'off') window.HOTDUL_FACE.load().catch(() => {});
+    return applyOptions();
+  }
+  document.querySelectorAll('.faces').forEach((box) => {
+    box.append('얼굴형', ...Object.entries(window.HOTDUL_FACE.LEVELS).map(([key, level]) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (key === state.face ? ' on' : '');
+      b.dataset.face = key;
+      b.textContent = level.name;
+      b.onclick = () => setFace(key);
+      return b;
+    }));
+  });
+  document.querySelectorAll('.chkRetouch').forEach((c) => (c.onchange = () => setRetouch(c.checked)));
+
   /* ---------- 고르기 ---------- */
   function showPick() {
     $('thumbs').replaceChildren(...state.shots.map((shot, i) => {
       const b = document.createElement('button');
       b.className = 'thumb';
-      const c = make(shot.width / 3, shot.height / 3);
-      c.getContext('2d').drawImage(shot, 0, 0, c.width, c.height);
-      b.append(c);
+      b.append(make(shot.width / 3, shot.height / 3));
       b.onclick = () => {
         const at = state.picks.indexOf(i);
         if (at >= 0) state.picks.splice(at, 1);
@@ -140,6 +226,30 @@
     markPicks();
     $('pickNum').textContent = layout().pick;
     go('pick');
+    paintThumbs();
+  }
+  // 먼저 원본을 보여주고, 보정이 켜져 있으면 한 장씩 바꿔 그린다
+  let painting = 0;
+  async function paintThumbs() {
+    const mine = ++painting, shots = state.shots;
+    const paint = (i, shot) => {
+      const c = $('thumbs').children[i].firstChild;
+      c.getContext('2d').drawImage(shot, 0, 0, c.width, c.height);
+    };
+    shots.forEach((shot, i) => paint(i, shot));
+    $('pickMsg').textContent = '';
+    if (!needsWork()) return;
+    let failed = false;
+    for (const [i, shot] of shots.entries()) {
+      if (!ready(shot)) {
+        if (!failed) $('pickMsg').textContent = `보정 중… ${i + 1}/${shots.length}`;
+        await wait(30);
+        if (!failed) failed = !(await findFaces(shot, $('pickMsg')));
+      }
+      if (mine !== painting || shots !== state.shots) return;
+      paint(i, source(shot));
+    }
+    if (!failed) $('pickMsg').textContent = '';
   }
   function markPicks() {
     [...$('thumbs').children].forEach((b, i) => {
@@ -153,7 +263,7 @@
 
   /* ---------- 필터 (픽셀 계산: 저장 이미지에도 그대로 적용) ---------- */
   const FILTERS = {
-    none: ['원본', null],
+    none: ['필터 없음', null],
     mono: ['흑백', (r, g, b) => { const y = (0.299 * r + 0.587 * g + 0.114 * b - 128) * 1.12 + 132; return [y, y, y]; }],
     warm: ['따뜻', (r, g, b) => [r * 1.08 + 8, g * 1.02 + 2, b * 0.9]],
     soft: ['뽀샤시', (r, g, b) => [r + (255 - r) * 0.14 + 4, g + (255 - g) * 0.14, b + (255 - b) * 0.15]],
@@ -259,7 +369,7 @@
         x.fillStyle = '#fff'; x.fillRect(cx - b, cy - b, cw + b * 2, ch + b + (cw > 600 ? 150 : 70));
         x.restore();
       }
-      const shot = filtered(state.shots[shotIndex]);
+      const shot = filtered(source(state.shots[shotIndex]));
       const k = Math.max(cw / shot.width, ch / shot.height), sw = cw / k, sh = ch / k;
       x.save();
       x.beginPath(); x.roundRect(cx, cy, cw, ch, radius); x.clip();
@@ -431,12 +541,16 @@
     ]).catch(() => {});
   }
   async function openEditor() {
+    $('s-pick').style.pointerEvents = 'none'; // 보정하는 동안 다시 누르지 않게
+    painting++;
     buildTools();
+    await prepare(state.picks.map((i) => state.shots[i]), $('pickMsg'));
     await Promise.race([
       loadFonts(),
       wait(2500),
     ]);
     go('edit');
+    $('s-pick').style.pointerEvents = '';
     select(null);
   }
 
@@ -511,6 +625,7 @@
     if (Ctx) { audio = audio || new Ctx(); audio.resume(); }
     go('setup');
     startCamera();
+    if (state.face !== 'off') window.HOTDUL_FACE.load().catch(() => {});
   };
   document.querySelector('[data-go="start"]').onclick = () => { stopCamera(); go('start'); };
   /* ---------- 테마 · 모양 고르기 ---------- */
@@ -575,6 +690,7 @@
   chips($('themes'), Object.entries(THEMES).map(([k, v]) => [k, v.name]), (k) => k === state.theme, (k) => setTheme(k));
   setTheme(state.theme);
   setLayout(state.layout);
+  window.HOTDUL_FACE.load().catch(() => {}); // 처음 한 번 내려받는 데 시간이 걸려서 미리 시작
   $('btnShoot').onclick = shootAll;
   $('btnCancel').onclick = () => { state.session++; $('count').textContent = ''; go('setup'); };
   $('btnRetake').onclick = () => {
@@ -582,14 +698,16 @@
     cache.clear(); state.items = []; go('setup'); startCamera($('selCamera').value);
   };
   $('btnPicked').onclick = openEditor;
-  $('btnBackPick').onclick = () => go('pick');
+  $('btnBackPick').onclick = () => { go('pick'); paintThumbs(); };
   $('btnDone').onclick = finish;
   $('btnBackEdit').onclick = () => { go('edit'); redraw(); };
   $('btnHome').onclick = () => {
     if (!window.confirm('사진이 모두 지워져요. 저장했나요? 처음으로 갈까요?')) return;
     cache.clear();
-    Object.assign(state, { shots: [], picks: [], items: [], sel: null, blob: null, qrLink: null, filter: 'none', frame: theme().frames[0].id });
+    Object.assign(state, { shots: [], picks: [], items: [], sel: null, blob: null, qrLink: null, filter: 'none', frame: theme().frames[0].id, tone: null });
     go('start');
+    setRetouch(true);
+    setFace('light');
   };
 
   /* ---------- 떨어지는 장식 (테마마다 다름) ---------- */

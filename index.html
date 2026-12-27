@@ -9,7 +9,7 @@
 <title>핫둘치즈</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Jua&family=Noto+Sans+KR:wght@500;900&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="fx"></canvas>
@@ -29,8 +29,10 @@
   <div class="row">
     <label>카메라 <select id="selCamera"></select></label>
     <label><input type="checkbox" id="chkMirror" checked> 좌우 반전</label>
+    <label class="retouch"><input type="checkbox" class="chkRetouch" checked><span></span></label>
     <label>타이머 <select id="selTimer"><option value="3">3초</option><option value="5" selected>5초</option><option value="8">8초</option></select></label>
   </div>
+  <div class="row faces"></div>
   <p class="msg" id="camMsg"></p>
   <div class="row">
     <button class="btn ghost" data-go="start">이전</button>
@@ -50,6 +52,9 @@
 
 <section id="s-pick" class="screen">
   <h2>마음에 드는 <span id="pickNum">4</span>장을 순서대로 골라주세요 <b id="pickCount">0/4</b></h2>
+  <div class="row"><label class="retouch"><input type="checkbox" class="chkRetouch" checked><span></span></label></div>
+  <div class="row faces"></div>
+  <p class="msg" id="pickMsg"></p>
   <div id="thumbs"></div>
   <div class="row">
     <button class="btn ghost" id="btnRetake">다시 찍기</button>
@@ -63,6 +68,9 @@
     <div class="tools">
       <h3>프레임</h3><div class="chips" id="frames"></div>
       <label class="inline">내 색 <input type="color" id="pickColor" value="#7c6cf0"></label>
+      <label class="retouch"><input type="checkbox" class="chkRetouch" checked><span></span></label>
+      <div class="row left faces"></div>
+      <p class="msg" id="editMsg"></p>
       <h3>필터</h3><div class="chips" id="filters"></div>
       <h3>스티커 (누른 뒤 끌어서 옮기기)</h3><div class="chips" id="stickers"></div>
       <h3>글씨</h3>
@@ -101,8 +109,10 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="config.js?v=2"></script>
-<script src="themes.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script src="themes.js?v=3"></script>
+<script src="retouch.js?v=3"></script>
+<script src="faceshape.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
