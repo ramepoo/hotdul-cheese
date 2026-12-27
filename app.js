@@ -326,9 +326,19 @@
     if (wide > maxWidth) x.font = `${weight} ${Math.floor((size * maxWidth) / wide)}px ${family}`;
     x.fillText(text, cx, cy);
   }
+  // 날짜는 네컷 매장처럼 모든 모양에서 프레임 맨 아래 가운데에 찍는다
+  function drawDate(x, f, t, cx, h, maxWidth) {
+    if (!state.date) return;
+    const y = h - 36, text = today();
+    x.font = `500 40px ${t.font}`;
+    const wide = Math.min(x.measureText(text).width + 36, maxWidth);
+    if (f.pattern && f.id !== 'film') { x.fillStyle = f.bg + 'e6'; x.beginPath(); x.roundRect(cx - wide / 2, y - 26, wide, 52, 26); x.fill(); }
+    x.fillStyle = f.ink;
+    fitText(x, text, cx, y, 40, maxWidth, 500, t.font);
+  }
   // 칸 위치를 직접 정한 모양의 제목·날짜·옆 글씨
   function drawFreeText(x, L, f, t) {
-    const [tx, ty, tw] = L.title, [dx, dy, dw] = L.date;
+    const [tx, ty, tw] = L.title, [dx, dy] = L.deco;
     const words = L.sideText ? t.title.split(' ') : [t.title];
     words.forEach((word, i) => {
       const y = ty + (i - (words.length - 1) / 2) * 110;
@@ -339,12 +349,14 @@
       x.fillStyle = f.ink;
       fitText(x, word, tx, y, words.length > 1 ? 104 : 90, tw, t.weight, t.font);
     });
-    if (state.date) fitText(x, today(), dx, dy, 44, dw, 500, t.font);
     if (f.deco) {
-      for (const dir of [-1, 1]) {
-        x.save(); x.translate(dx + dir * 230, dy); x.scale(0.8, 0.8); STICKERS[f.deco](x); x.restore();
+      // 옆 글씨가 있는 모양(어긋난 4컷)은 빈 자리에 큰 장식 하나, 나머지는 양옆에 하나씩
+      for (const dir of L.sideText ? [0] : [-1, 1]) {
+        const k = dir ? 0.8 : 2.2;
+        x.save(); x.translate(dx + dir * 230, dy); x.scale(k, k); STICKERS[f.deco](x); x.restore();
       }
     }
+    drawDate(x, f, t, L.size[0] / 2, L.size[1], tw);
     if (!L.sideText) return;
     L.cells.slice(0, state.picks.length).forEach(([cx, cy, cw, ch], i) => {
       x.save(); x.translate(cx + cw + 34, cy); x.rotate(Math.PI / 2);
@@ -392,18 +404,18 @@
     if (head) {
       // 매거진: 제목은 위, 아래에는 날짜와 한 줄 문구
       fitText(x, t.title, half / 2, pad + head / 2 - 8, 130, half - pad * 2, t.weight, t.font);
-      fitText(x, t.sub, half / 2, mid - (state.date ? 30 : 0), 52, width, 500, t.font);
+      fitText(x, t.sub, half / 2, mid - (state.date ? 16 : 0), 52, width, 500, t.font);
     } else {
       // 흰 바탕 뒤에 무늬가 있어도 글자가 읽히도록 띠를 깐다
-      if (f.pattern && f.id !== 'film') { x.fillStyle = f.bg + 'e6'; x.beginPath(); x.roundRect(half / 2 - width / 2, mid - 82, width, 164, 40); x.fill(); x.fillStyle = f.ink; }
-      fitText(x, t.title, half / 2, mid - (state.date ? 24 : 0), 80, width - 30, t.weight, t.font);
+      if (f.pattern && f.id !== 'film') { x.fillStyle = f.bg + 'e6'; x.beginPath(); x.roundRect(half / 2 - width / 2, mid - 82, width, state.date ? 132 : 164, 40); x.fill(); x.fillStyle = f.ink; }
+      fitText(x, t.title, half / 2, mid - (state.date ? 16 : 0), 80, width - 30, t.weight, t.font);
     }
-    if (state.date) fitText(x, today(), half / 2, mid + 52, 40, width, 500, t.font);
     if (f.deco) {
       for (const [sx, dir] of [[pad + 70, 1], [half - pad - 70, -1]]) {
         x.save(); x.translate(sx, mid); x.scale(dir * 1.3, 1.3); STICKERS[f.deco](x); x.restore();
       }
     }
+    drawDate(x, f, t, half / 2, h, width);
     x.restore();
   }
   function drawResult(showSelection) {
